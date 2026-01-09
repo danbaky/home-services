@@ -1,0 +1,60 @@
+name: homelab
+
+services:
+  qbittorrent:
+    image: linuxserver/qbittorrent:latest
+    container_name: qbittorrent
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Europe/Moscow
+      - WEBUI_PORT=8080
+    volumes:
+      - ./services/qbittorrent/config:/config
+      - /home/daniil/disk/downloads:/downloads
+    ports:
+      - "8080:8080"
+      - "50000:50000/tcp"
+      - "50000:50000/udp"
+    restart: unless-stopped
+    healthcheck:
+      disable: true
+      
+  discord-bot:
+    build: ./services/discord-bot
+    container_name: discord-bot
+    environment:
+      - DISCORD_TOKEN=${DISCORD_BOT_TOKEN}
+    restart: unless-stopped
+
+  system-monitor:
+    build: ./services/monitor
+    container_name: system-monitor
+    read_only: true
+    tmpfs:
+      - /tmp:size=64M
+    environment:
+      - MONITOR_BOT_TOKEN=${MONITOR_BOT_TOKEN}
+      - MONITOR_CHAT_ID=${MONITOR_CHAT_ID}
+      - QBITTORRENT_PASS=${QBITTORRENT_PASS}
+      - PYTHONUNBUFFERED=1
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /sys/class/hwmon:/sys/class/hwmon:ro
+      - qbstats:/app/data
+    restart: unless-stopped
+    depends_on: []
+
+  portainer:
+    image: portainer/portainer-ce:latest
+    container_name: portainer
+    restart: unless-stopped
+    ports:
+      - "9000:9000"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - portainer_data:/data
+
+volumes:
+  portainer_data:
+  qbstats:
